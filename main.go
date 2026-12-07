@@ -27,16 +27,34 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+type FlexString string
+
+func (f *FlexString) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
+	if len(data) > 0 && data[0] == '"' {
+		var s string
+		if err := json.Unmarshal(data, &s); err != nil {
+			return err
+		}
+		*f = FlexString(s)
+		return nil
+	}
+	*f = FlexString(data)
+	return nil
+}
+
 type Alerts struct {
 	Alerts            []Alert                `json:"alerts"`
 	CommonAnnotations map[string]interface{} `json:"commonAnnotations"`
 	CommonLabels      map[string]interface{} `json:"commonLabels"`
 	ExternalURL       string                 `json:"externalURL"`
-	GroupKey          int                    `json:"groupKey"`
+	GroupKey          FlexString             `json:"groupKey"`
 	GroupLabels       map[string]interface{} `json:"groupLabels"`
 	Receiver          string                 `json:"receiver"`
 	Status            string                 `json:"status"`
-	Version           int                    `json:"version"`
+	Version           FlexString             `json:"version"`
 }
 
 type Alert struct {
