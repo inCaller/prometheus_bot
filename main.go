@@ -464,8 +464,14 @@ func main() {
 
 func GET_Handling(c *gin.Context) {
 	log.Printf("Received GET")
-	topicid := getID(c, "topicid")
-	chatid := getID(c, "chatid")
+	topicid, ok := getID(c, "topicid")
+	if !ok {
+		return
+	}
+	chatid, ok := getID(c, "chatid")
+	if !ok {
+		return
+	}
 	log.Printf("Bot test: %d:%d", chatid, topicid)
 
 	msgtext := fmt.Sprintf("Some HTTP triggered notification by prometheus bot... %d:%d", chatid, topicid)
@@ -593,10 +599,10 @@ func SanitizeMsg(str string) string {
 }
 
 // get id from relative path
-func getID(c *gin.Context, param string) int64 {
+func getID(c *gin.Context, param string) (int64, bool) {
 	// default topicid for messageConfig 0
 	if c.Param(param) == "" && param == "topicid" {
-		return 0
+		return 0, true
 	}
 	id, err := strconv.ParseInt(c.Param(param), 10, 64)
 	if err != nil {
@@ -604,19 +610,32 @@ func getID(c *gin.Context, param string) int64 {
 		c.JSON(http.StatusServiceUnavailable, gin.H{
 			"err": fmt.Sprint(err),
 		})
+		return 0, false
 	}
-	return id
+	return id, true
 }
 
 func POST_Handling(c *gin.Context) {
 	var msgtext string
 	var alerts Alerts
 
-	topicid := getID(c, "topicid")
-	chatid := getID(c, "chatid")
+	topicid, ok := getID(c, "topicid")
+	if !ok {
+		return
+	}
+	chatid, ok := getID(c, "chatid")
+	if !ok {
+		return
+	}
 	log.Printf("Bot alert post: chat %d, topic %d", chatid, topicid)
 
-	binding.JSON.Bind(c.Request, &alerts)
+	if err := binding.JSON.Bind(c.Request, &alerts); err != nil {
+		log.Printf("Can't parse alert JSON: %s", err)
+		c.JSON(http.StatusBadRequest, gin.H{
+			"err": fmt.Sprint(err),
+		})
+		return
+	}
 
 	s, err := json.Marshal(alerts)
 	if err != nil {
